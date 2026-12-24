@@ -1,4 +1,3 @@
-
 #include "AudioManager.h"
 #include "ConstantString.h"
 #include "ASAudio.h"      // 引入底層音訊操作類別
@@ -43,6 +42,9 @@ public:
     HRESULT GetHResult() const {
         return hr;
     }
+    bool IsInitialized() const {
+        return SUCCEEDED(hr) || hr == RPC_E_CHANGED_MODE;
+    }
 private:
     HRESULT hr; // 保存 CoInitializeEx 的回傳值
 };
@@ -64,9 +66,9 @@ const std::string& AudioManager::GetResultString() const {
 bool AudioManager::ExecuteTestsFromConfig(const Config& config) {
 
     // 2. 依序執行設定檔中啟用的各項測試
-    if (config.AudioTestEnable) {
+    if (config.AudioTestEnable || config.snrTestEnable) {
         ComInitializer comInit;
-        if (FAILED(comInit.GetHResult())) {
+        if (!comInit.IsInitialized()) {
             wprintf(L"COM 初始化失敗，直接中止 \nCOM Fail of initialization, stop directly \n");
             resultString = "LOG:ERROR_AUDIO_OTHER#";
             return false; // 如果 COM 初始化失敗，直接中止
@@ -77,6 +79,10 @@ bool AudioManager::ExecuteTestsFromConfig(const Config& config) {
         memset(rightAudioData, 0, sizeof(rightAudioData));
         memset(leftSpectrumData, 0, sizeof(leftSpectrumData));
         memset(rightSpectrumData, 0, sizeof(rightSpectrumData));
+        memset(leftAudioData_SNR, 0, sizeof(leftAudioData_SNR));
+        memset(rightAudioData_SNR, 0, sizeof(rightAudioData_SNR));
+        memset(leftSpectrumData_SNR, 0, sizeof(leftSpectrumData_SNR));
+        memset(rightSpectrumData_SNR, 0, sizeof(rightSpectrumData_SNR));
         memset(thd_n, 0, sizeof(thd_n));
         memset(FundamentalLevel_dBFS, 0, sizeof(FundamentalLevel_dBFS));
         memset(freq, 0, sizeof(freq));
@@ -97,15 +103,10 @@ bool AudioManager::ExecuteTestsFromConfig(const Config& config) {
         if (!CheckAudioDevices(config)) {
             return false; // 裝置檢查失敗，流程中止
         }
-        if (!RunAudioTest(config)) return false;
+        if (config.AudioTestEnable) {
+            if (!RunAudioTest(config)) return false;
+        }
         if (config.snrTestEnable) {
-            // SNR 測試必須在 AudioTest (THD+N 測試) 之後執行，
-            // 因為它需要 AudioTest 測得的訊號強度。
-            if (!config.AudioTestEnable) {
-				wprintf(L"SNR 測試需要先啟用 AudioTest，請在設定檔中將 AudioTestEnable 設為 true。\nSNR test requires AudioTest to be enabled, please set AudioTestEnable to true in the configuration file.\n");
-                resultString = "LOG:ERROR_AUDIO_OTHER#";
-                return false;
-            }
             if (!RunSnrTest(config)) return false;
         }
     }
@@ -140,7 +141,7 @@ bool AudioManager::CheckAudioDevices(const Config& config) {
         ULONGLONG timeout = GetTickCount64() + 5000; // 5秒超時
         while (audio.GetWaveOutDevice(audio.charToWstring(config.outDeviceName.c_str())) == -1) {
             if (GetTickCount64() > timeout) {
-                resultString = "LOG:ERROR_AUDIO_WAVEOUT_DEVICE_NOT_FIND#";
+                resultString = "LOG:ERROR_AUDIO_WAVEOUT_DEVICE_NOT_FOUND#";
                 return false;
             }
             Sleep(100);
@@ -152,7 +153,7 @@ bool AudioManager::CheckAudioDevices(const Config& config) {
         ULONGLONG timeout = GetTickCount64() + 5000;
         while (audio.GetWaveInDevice(audio.charToWstring(config.inDeviceName.c_str())) == -1) {
             if (GetTickCount64() > timeout) {
-                resultString = "LOG:ERROR_AUDIO_WAVEIN_DEVICE_NOT_FIND#";
+                resultString = "LOG:ERROR_AUDIO_WAVEIN_DEVICE_NOT_FOUND#";
                 return false;
             }
             Sleep(100);
@@ -257,7 +258,10 @@ bool AudioManager::RunSetListenToThisDevice(const Config& config) {
     std::wstring deviceId;
 
     Config tempConfig = config;
-    tempConfig.AudioName = config.AudioName;
+    tempConfig.monitorNames.clear();
+    if (!config.AudioName.empty()) {
+        tempConfig.monitorNames.push_back(audio.charToWstring(config.AudioName.c_str()));
+    }
 
     if (audio.FindDeviceIdByName(tempConfig, deviceId, eCapture)) {
         if (!audio.SetListenToThisDevice(deviceId, config.setListen)) {

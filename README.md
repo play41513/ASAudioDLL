@@ -177,29 +177,29 @@ private void button1_Click(object sender, EventArgs e)
 
 ### `MacroTest` 執行流程
 1. 初始化 COM（`COINIT_MULTITHREADED`），重置音訊與分析狀態。
-2. 呼叫 `ConfigManager::ReadConfig` 讀取 INI 檔；若找不到檔案則回傳 `LOG:ERROR_CONFIG_NOT_FIND#`。
+2. 呼叫 `ConfigManager::ReadConfig` 讀取 INI 檔；若找不到檔案則回傳 `LOG:ERROR_CONFIG_NOT_FOUND#`。
 3. 透過 `AudioManager::ExecuteTestsFromConfig` 依序執行已啟用的項目：
    - **Device Check**：確認 `outDeviceName` 與 `inDeviceName` 存在（最長等待 5 秒）並套用音量。
    - **AudioTest**：使用 PortAudio 輸出雙聲道正弦波，延遲 `waveOutDelay` + 100 ms 後由 `waveIn` 錄製 2,205 樣本（44,100 Hz 雙聲道 16-bit PCM，捨棄首個緩衝區），套用 4-term Blackman-Harris 視窗與 FFTW3 分析並排除 20 Hz 以下低頻雜訊，最後比對 `thd_n`、`FundamentalLevel_dBFS`、`MaxLevelDifference_dB` 與 `frequencyL`/`frequencyR`。
    - **SNR Test**：在播放靜音（`MuteWaveOut=true`）下錄製底噪能量，計算基頻能量與底噪總能量比值（dB），並與 `SNRThreshold` 比對。
    - **WAV Playback / AudioLoopBack / SwitchDefaultAudio / SetListenToThisDevice**：依設定依序執行對應功能。
 4. 若為品質測試錯誤且 `ownerHwnd != NULL`，顯示 `FailureDialog`；若操作員點擊 Retry，將重新執行測試迴圈。
-5. 將有效的量測數據組裝為 `#DATA:{...}` JSON 附加於結果字串後回傳（格式為 `BSTR`）。
+5. 將實際量測到的有效數據（排除預設值 `0.0` 與失敗值 `-999.0`）組裝為 `#DATA:{...}#` JSON 附加於結果字串後回傳（格式為 `BSTR`）；若無有效量測數據（例如僅執行非品質測試項目）則直接以 `#` 結尾而不附帶 `DATA`。
 
 ### 回傳格式範例
-- **測試通過**：
+- **測試通過（含品質量測數據，僅包含實際量測到之有效欄位）**：
   ```text
-  LOG:PASS#DATA:{"Freq_L":"2000","Freq_R":"1000","Level_L":"-5.12","Level_R":"-5.20","THD+N_L":"-72.4","THD+N_R":"-71.8","SNR_L":"86.5","SNR_R":"85.9"}
+  LOG:PASS#DATA:{"Freq_L":"2000","Freq_R":"1000","Level_L":"-5.12","Level_R":"-5.20","THD+N_L":"-72.4","THD+N_R":"-71.8","SNR_L":"86.5","SNR_R":"85.9"}#
   ```
-- **僅執行非品質測試項目或全部停用且成功**：`LOG:PASS#`
+- **僅執行非品質測試項目或全部停用且成功（不含 `DATA`）**：`LOG:PASS#`
 
 ### 常見錯誤代碼（`MacroTest` 回傳字串）
 | 錯誤字串 | 說明 |
 | :--- | :--- |
-| `LOG:ERROR_CONFIG_NOT_FIND#` | 找不到設定檔或設定檔中未提供目標裝置名稱 |
+| `LOG:ERROR_CONFIG_NOT_FOUND#` | 找不到設定檔或設定檔中未提供目標裝置名稱 |
 | `LOG:ERROR_AUDIO_OTHER#` | COM 初始化失敗或啟用 SNR 測試時未同時啟用 `AudioTestEnable` |
-| `LOG:ERROR_AUDIO_WAVEOUT_DEVICE_NOT_FIND#` | 找不到指定的播放裝置 |
-| `LOG:ERROR_AUDIO_WAVEIN_DEVICE_NOT_FIND#` | 找不到指定的錄音裝置 |
+| `LOG:ERROR_AUDIO_WAVEOUT_DEVICE_NOT_FOUND#` | 找不到指定的播放裝置 |
+| `LOG:ERROR_AUDIO_WAVEIN_DEVICE_NOT_FOUND#` | 找不到指定的錄音裝置 |
 | `LOG:ERROR_AUDIO_THD_N#` | THD+N 超出設定門檻（`實測值 > thd_n`） |
 | `LOG:ERROR_AUDIO_FUNDAMENTAL_LEVEL#` | 基頻電平低於設定門檻（`實測值 < FundamentalLevel_dBFS`） |
 | `LOG:ERROR_AUDIO_LEVEL_IMBALANCE#` | 左右聲道電平差大於 `MaxLevelDifference_dB` |

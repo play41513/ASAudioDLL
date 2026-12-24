@@ -176,28 +176,28 @@ private void button1_Click(object sender, EventArgs e)
 
 ### `MacroTest` Workflow
 1. Initializes COM (`COINIT_MULTITHREADED`) and resets internal audio/analysis buffers.
-2. Calls `ConfigManager::ReadConfig`; returns `LOG:ERROR_CONFIG_NOT_FIND#` if the file cannot be opened.
+2. Calls `ConfigManager::ReadConfig`; returns `LOG:ERROR_CONFIG_NOT_FOUND#` if the file cannot be opened.
 3. Calls `AudioManager::ExecuteTestsFromConfig` to run enabled stages in order:
    - **Device Check**: Polls up to 5 seconds for `outDeviceName` and `inDeviceName` and sets volumes.
    - **AudioTest**: Generates L/R sine waves via PortAudio, waits `waveOutDelay + 100` ms, captures 2,205 stereo 16-bit PCM samples at 44,100 Hz via `waveIn` (discarding the first buffer), applies a 4-term Blackman-Harris window + FFTW3 with a 20 Hz high-pass cutoff, and evaluates `thd_n`, `FundamentalLevel_dBFS`, `MaxLevelDifference_dB`, and `frequencyL`/`frequencyR`.
    - **SNR Test**: Mutes playback (`MuteWaveOut=true`), records noise floor, computes SNR in dB, and compares against `SNRThreshold`.
    - **WAV Playback / AudioLoopBack / SwitchDefaultAudio / SetListenToThisDevice**: Executes enabled utility actions.
 4. On quality test failure (`AudioTestEnable` or `SNRTestEnable`) with `ownerHwnd != NULL`, displays `FailureDialog`; if the operator clicks Retry, the test loop reruns.
-5. Formats the `BSTR` result string, appending `#DATA:{...}` JSON with any valid measured metrics (`!= 0.0` and `!= -999.0`).
+5. Formats the `BSTR` result string, appending `#DATA:{...}#` JSON containing only actually measured valid metrics (`!= 0.0` and `!= -999.0`); when no valid metrics are present (such as non-quality tests), returns the status ending with `#` without `DATA`.
 
 ### Return String Format & Error Codes
-- **Pass with metrics**:
+- **Pass with metrics (only actually measured valid fields are included)**:
   ```text
-  LOG:PASS#DATA:{"Freq_L":"2000","Freq_R":"1000","Level_L":"-5.12","Level_R":"-5.20","THD+N_L":"-72.4","THD+N_R":"-71.8","SNR_L":"86.5","SNR_R":"85.9"}
+  LOG:PASS#DATA:{"Freq_L":"2000","Freq_R":"1000","Level_L":"-5.12","Level_R":"-5.20","THD+N_L":"-72.4","THD+N_R":"-71.8","SNR_L":"86.5","SNR_R":"85.9"}#
   ```
-- **Pass without quality metrics**: `LOG:PASS#`
+- **Non-quality tests / pass without quality metrics (no `DATA`)**: `LOG:PASS#`
 
 | Return Prefix | Meaning |
 | :--- | :--- |
-| `LOG:ERROR_CONFIG_NOT_FIND#` | Configuration file missing or no target device names provided |
+| `LOG:ERROR_CONFIG_NOT_FOUND#` | Configuration file missing or no target device names provided |
 | `LOG:ERROR_AUDIO_OTHER#` | COM initialization failed, or `SNRTestEnable=1` without `AudioTestEnable=1` |
-| `LOG:ERROR_AUDIO_WAVEOUT_DEVICE_NOT_FIND#` | Specified playback device was not found |
-| `LOG:ERROR_AUDIO_WAVEIN_DEVICE_NOT_FIND#` | Specified recording device was not found |
+| `LOG:ERROR_AUDIO_WAVEOUT_DEVICE_NOT_FOUND#` | Specified playback device was not found |
+| `LOG:ERROR_AUDIO_WAVEIN_DEVICE_NOT_FOUND#` | Specified recording device was not found |
 | `LOG:ERROR_AUDIO_THD_N#` | THD+N exceeded `thd_n` threshold (`measured > thd_n`) |
 | `LOG:ERROR_AUDIO_FUNDAMENTAL_LEVEL#` | Fundamental level fell below `FundamentalLevel_dBFS` |
 | `LOG:ERROR_AUDIO_LEVEL_IMBALANCE#` | L/R channel level difference exceeded `MaxLevelDifference_dB` |

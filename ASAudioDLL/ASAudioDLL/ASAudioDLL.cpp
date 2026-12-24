@@ -74,7 +74,7 @@ extern "C" __declspec(dllexport) BSTR MacroTest(HWND ownerHwnd, const char* file
 		bool bInit;
 		AutoComInit() {
 			HRESULT hr = CoInitializeEx(NULL, COINIT_MULTITHREADED);
-			bInit = SUCCEEDED(hr) || hr == RPC_E_CHANGED_MODE;
+			bInit = SUCCEEDED(hr);
 		}
 		~AutoComInit() {
 			if (bInit) CoUninitialize();
@@ -99,7 +99,7 @@ extern "C" __declspec(dllexport) BSTR MacroTest(HWND ownerHwnd, const char* file
 
 		Config configs;
 		if (!ConfigManager::ReadConfig(filePath, configs)) {
-			finalResult = "LOG:ERROR_CONFIG_NOT_FIND#";
+			finalResult = "LOG:ERROR_CONFIG_NOT_FOUND#";
 		}
 		else {
 			// 初始化測試參數，透過 ASAudio 實例設定
@@ -178,8 +178,6 @@ extern "C" __declspec(dllexport) BSTR MacroTest(HWND ownerHwnd, const char* file
 		baseResult = finalResult.substr(0, hashPos);
 	}
 
-	bool isPass = (baseResult.find("LOG:PASS") != std::string::npos);
-
 	// 使用一個獨立的 stringstream 來收集 JSON 資料
 	std::stringstream jsonData;
 	bool hasData = false;
@@ -196,22 +194,22 @@ extern "C" __declspec(dllexport) BSTR MacroTest(HWND ownerHwnd, const char* file
 	// isValid：判斷數值是否有效 (過濾掉預設值 0.0 與失敗值 -999.0)
 	auto isValid = [](double v) { return v != 0.0 && v != -999.0; };
 
-	// 如果是 PASS，全部帶出；如果是 ERROR，只帶出有成功取到 (有效) 的數值
-	if (isPass || isValid(freq[0])) appendData("Freq_L", freq[0]);
-	if (isPass || isValid(freq[1])) appendData("Freq_R", freq[1]);
+	// 無論 PASS 或 ERROR，只帶出有成功取到 (有效) 的數值
+	if (isValid(freq[0])) appendData("Freq_L", freq[0]);
+	if (isValid(freq[1])) appendData("Freq_R", freq[1]);
 
-	if (isPass || isValid(FundamentalLevel_dBFS[0])) appendData("Level_L", FundamentalLevel_dBFS[0]);
-	if (isPass || isValid(FundamentalLevel_dBFS[1])) appendData("Level_R", FundamentalLevel_dBFS[1]);
+	if (isValid(FundamentalLevel_dBFS[0])) appendData("Level_L", FundamentalLevel_dBFS[0]);
+	if (isValid(FundamentalLevel_dBFS[1])) appendData("Level_R", FundamentalLevel_dBFS[1]);
 
-	if (isPass || isValid(thd_n[0])) appendData("THD+N_L", thd_n[0]);
-	if (isPass || isValid(thd_n[1])) appendData("THD+N_R", thd_n[1]);
+	if (isValid(thd_n[0])) appendData("THD+N_L", thd_n[0]);
+	if (isValid(thd_n[1])) appendData("THD+N_R", thd_n[1]);
 
-	if (isPass || isValid(snr_result[0])) appendData("SNR_L", snr_result[0]);
-	if (isPass || isValid(snr_result[1])) appendData("SNR_R", snr_result[1]);
+	if (isValid(snr_result[0])) appendData("SNR_L", snr_result[0]);
+	if (isValid(snr_result[1])) appendData("SNR_R", snr_result[1]);
 
 	// 如果有成功加入資料，才將 #DATA:{...} 串接回 finalResult
 	if (hasData) {
-		finalResult = baseResult + "#DATA:{" + jsonData.str() + "}";
+		finalResult = baseResult + "#DATA:{" + jsonData.str() + "}#";
 	}
 	else {
 		// 如果沒有任何資料，就保持原本的 baseResult 並加上 '#' 作為結尾

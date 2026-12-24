@@ -386,7 +386,7 @@ bool ASAudio::PlayWavFile(bool AutoClose) {
 
 	if (result != MMSYSERR_NOERROR) {
 		if (hPlayEvent) CloseHandle(hPlayEvent); // 開啟失敗要釋放
-		strMacroResult = "LOG:ERROR_AUDIO_WAVEOUT_DEVICE_NOT_FIND#";
+		strMacroResult = "LOG:ERROR_AUDIO_WAVEOUT_DEVICE_NOT_FOUND#";
 		return false;
 	}
 
@@ -448,7 +448,7 @@ MMRESULT ASAudio::StartRecordingAndDrawSpectrum() {
 	if (iDevIndex == -1)
 	{
 		wprintf(L"找不到指定的錄音裝置！\n Can't find the specified recording device!\n");
-		strMacroResult = "LOG:ERROR_AUDIO_WAVEIN_DEVICE_NOT_FIND#";
+		strMacroResult = "LOG:ERROR_AUDIO_WAVEIN_DEVICE_NOT_FOUND#";
 		result = MMSYSERR_NODRIVER;
 	}
 	else
@@ -1046,7 +1046,7 @@ bool ASAudio::StartAudioLoopback(const std::wstring captureKeyword, const std::w
 
 	if (!pAudioCapture) {
 		wprintf(L"找不到指定的錄音裝置！\n Can't find the specified capture device!\n");
-		strMacroResult = "LOG:ERROR_AUDIO_WAVEIN_DEVICE_NOT_FIND#";
+		strMacroResult = "LOG:ERROR_AUDIO_WAVEIN_DEVICE_NOT_FOUND#";
 		return false; // CComPtr 會自動釋放已建立的 pGraph, pCaptureGraph 等物件
 	}
 
@@ -1073,7 +1073,7 @@ bool ASAudio::StartAudioLoopback(const std::wstring captureKeyword, const std::w
 
 	if (!pAudioRenderer) {
 		wprintf(L"找不到指定的播放裝置！\n Can't find the specified render device!\n");
-		strMacroResult = "LOG:ERROR_AUDIO_WAVEOUT_DEVICE_NOT_FIND#";
+		strMacroResult = "LOG:ERROR_AUDIO_WAVEOUT_DEVICE_NOT_FOUND#";
 		return false; // CComPtr 會自動釋放已建立的物件
 	}
 
@@ -1152,7 +1152,7 @@ bool ASAudio::FindDeviceIdByName(Config& config, std::wstring& outDeviceId, EDat
 {
 	if (config.monitorNames.empty()) {
 		wprintf(L"未提供目標名稱！\n No target names provided!\n");
-		strMacroResult = "LOG:ERROR_CONFIG_NOT_FIND#";
+		strMacroResult = "LOG:ERROR_CONFIG_NOT_FOUND#";
 		return false;
 	}
 
@@ -1273,7 +1273,7 @@ MMRESULT ASAudio::StartRecordingOnly() {
 	if (iDevIndex == -1)
 	{
 		wprintf(L"找不到指定的錄音裝置！\n Can't find the specified recording device!\n");
-		strMacroResult = "LOG:ERROR_AUDIO_WAVEIN_DEVICE_NOT_FIND#";
+		strMacroResult = "LOG:ERROR_AUDIO_WAVEIN_DEVICE_NOT_FOUND#";
 		return MMSYSERR_NODRIVER;
 	}
 
